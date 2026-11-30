@@ -2,9 +2,11 @@ import json
 import sys
 from pathlib import Path
 
+import numpy as np
 from omegaconf import DictConfig
 
 from stage import Stage
+from utils import colorize_ids, ensure_video, read_frames, read_id_frames, save_mp4
 
 
 class InferenceStage(Stage):
@@ -58,27 +60,69 @@ class InferenceStage(Stage):
                     return found
         return [str(cfg.run.output_dir)]
 
-    def _generation_config(self, outdir: str) -> dict:
+    def _materialize_controls(self, outdir: str) -> dict:
+        """Build the cosmos control videos for one item from the configured view.
+
+        The view sources (``view.rgb/semantic/depth``) are image-sequence folders
+        under ``outdir``; the cosmos reader only accepts a *video file*, so each is
+        encoded into an mp4 under ``<outdir>/<staging>``:
+
+          rgb.mp4                 - the rgb source (encoded if a folder)
+          semantic_cityscapes.mp4 - raw semantic ids colourised (CARLA palette)
+          depth.mp4               - the depth source, optionally inverted
+
+        Returns their absolute paths.
+        """
+        view = self.config.view
+        cfg = self.config.stage
+        fps = float(view.fps)
+        staging = Path(outdir) / str(cfg.staging)
+        staging.mkdir(parents=True, exist_ok=True)
+
+        rgb_src = Path(outdir) / str(view.rgb)
+        sem_src = Path(outdir) / str(view.semantic)
+        dep_src = Path(outdir) / str(view.depth)
+
+        rgb_mp4 = ensure_video(str(rgb_src), str(staging / "rgb.mp4"), fps=fps)
+
+        palette = list(cfg.cityscapes_palette)
+        colorized = colorize_ids(read_id_frames(str(sem_src)), palette)
+        save_mp4(colorized, str(staging / "semantic_cityscapes.mp4"), fps=fps)
+
+        depth = read_frames(str(dep_src))
+        if bool(cfg.get("invert_depth", False)):
+            depth = np.clip(255 - depth, 0, 255).astype(np.uint8)
+        save_mp4(depth, str(staging / "depth.mp4"), fps=fps)
+
+        self.logger.info(
+            "Materialised controls for %s -> %s/{rgb,semantic_cityscapes,depth}.mp4",
+            outdir, staging,
+        )
+        return {
+            "rgb": str(rgb_mp4),
+            "semantic_cityscapes": str(staging / "semantic_cityscapes.mp4"),
+            "depth": str(staging / "depth.mp4"),
+        }
+
+    def _generation_config(self, outdir: str, controls: dict) -> dict:
         """Build one item's guided-generation config (the cosmos input format)."""
         cfg = self.config.stage
         return {
             "name": "guided_generation",
             "prompt_path": f"{outdir}/prompt.txt",
-            "video_path": f"{outdir}/sensor_recordings/front_rgb/front_rgb.mp4",
+            "video_path": controls["rgb"],
             "guidance": int(cfg.guidance),
             "edge": {
                 "control_path": f"{outdir}/edge.mp4",
                 "control_weight": float(cfg.edge.control_weight),
             },
             "seg": {
-                "control_path": (
-                    f"{outdir}/sensor_recordings/front_semantic_cityscapes/front_semantic_cityscapes.mp4"
-                ),
+                "control_path": controls["semantic_cityscapes"],
                 "mask_path": f"{outdir}/seg_mask.mp4",
                 "control_weight": float(cfg.seg.control_weight),
             },
             "depth": {
-                "control_path": f"{outdir}/sensor_recordings/front_depth_log/front_depth_log.mp4",
+                "control_path": controls["depth"],
                 "control_weight": float(cfg.depth.control_weight),
             },
         }
@@ -87,11 +131,12 @@ class InferenceStage(Stage):
         cfg = self.config.stage
         items = self._batch()
 
-        # 1. Assemble each item's generation_config.json.
+        # 1. Materialise each item's control videos and assemble its generation_config.json.
         cfg_paths = []
         for outdir in items:
+            controls = self._materialize_controls(outdir)
             cp = Path(outdir) / "generation_config.json"
-            cp.write_text(json.dumps(self._generation_config(outdir), indent=2))
+            cp.write_text(json.dumps(self._generation_config(outdir, controls), indent=2))
             cfg_paths.append(cp)
         self.logger.info("Assembled %d generation config(s): %s", len(items), ", ".join(items))
 

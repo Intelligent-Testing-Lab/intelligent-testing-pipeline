@@ -56,19 +56,22 @@ def test_build_stage_config():
     assert config.stage.name == "seg_mask"
     assert str(config.run.output_dir) == "/some/dir"
     # run.* interpolations resolve against the overridden output_dir
-    assert str(config.run.rgb_input) == "/some/dir/sensor_recordings/front_rgb/front_rgb.mp4"
+    assert str(config.run.rgb_input) == "/some/dir/simlingo_rgb"
     assert str(config.run.batch_size) == "4"
 
 
 def test_run_stage_in_process_seg_mask():
+    import cv2
+
     import numpy as np
 
     work = Path(tempfile.mkdtemp())
     try:
         d = work / "a"
-        sem = d / "sensor_recordings" / "front_semantic_id"
+        sem = d / "simlingo_semantic"
         sem.mkdir(parents=True)
-        np.save(str(sem / "raw_frames.npy"), np.random.randint(0, 30, (3, 32, 48), dtype=np.uint8))
+        for i in range(3):
+            cv2.imwrite(str(sem / f"{i:04d}.png"), np.random.randint(0, 30, (32, 48), dtype=np.uint8))
         run_stage_in_process(["stage=seg_mask", f"run.output_dir={d}"], str(PROJECT_ROOT))
         assert (d / "seg_mask.mp4").exists()
         assert (d / "edge_mask.mp4").exists()
@@ -205,14 +208,17 @@ def test_ray_real_local_seg_mask():
     except ImportError:
         print("  SKIP  ray.real_local_seg_mask (ray not installed)")
         return
+    import cv2
+
     import numpy as np
 
     work = Path(tempfile.mkdtemp())
     try:
         d = work / "a"
-        sem = d / "sensor_recordings" / "front_semantic_id"
+        sem = d / "simlingo_semantic"
         sem.mkdir(parents=True)
-        np.save(str(sem / "raw_frames.npy"), np.random.randint(0, 30, (3, 32, 48), dtype=np.uint8))
+        for i in range(3):
+            cv2.imwrite(str(sem / f"{i:04d}.png"), np.random.randint(0, 30, (32, 48), dtype=np.uint8))
         step = Step(
             stage="seg_mask",
             parallelism=Parallelism(mode="per_item"),

@@ -198,6 +198,8 @@ def test_runner_failure_raises():
 # LocalExecutor -- real per_item run of the light `seg_mask` stage
 # ---------------------------------------------------------------------------
 def test_localexecutor_per_item_seg_mask():
+    import cv2
+
     import numpy as np
 
     work = Path(tempfile.mkdtemp())
@@ -205,9 +207,10 @@ def test_localexecutor_per_item_seg_mask():
         items = []
         for name in ("a", "b", "c"):
             d = work / name
-            sem = d / "sensor_recordings" / "front_semantic_id"
+            sem = d / "simlingo_semantic"
             sem.mkdir(parents=True)
-            np.save(str(sem / "raw_frames.npy"), np.random.randint(0, 30, (4, 64, 96), dtype=np.uint8))
+            for i in range(4):
+                cv2.imwrite(str(sem / f"{i:04d}.png"), np.random.randint(0, 30, (64, 96), dtype=np.uint8))
             items.append(str(d))
 
         venv_python = str(PROJECT_ROOT / ".venv" / "bin" / "python")

@@ -4,7 +4,7 @@ import numpy as np
 from omegaconf import DictConfig
 
 from stage import Stage
-from utils import save_mp4
+from utils import read_id_frames, save_mp4
 
 
 def _fill_mask(mask: np.ndarray, truth_label: tuple, false_label: tuple) -> np.ndarray:
@@ -31,7 +31,7 @@ class SegMaskStage(Stage):
         cfg = self.config.stage
         run = self.config.run
 
-        raw_data = np.load(str(run.raw_semantic))  # (N, H, W) semantic class IDs
+        raw_data = read_id_frames(run.raw_semantic)  # (N, H, W) semantic class IDs
         object_ids = list(cfg.object_class_ids)
         edge_ids = list(cfg.edge_class_ids)
         truth = tuple(cfg.truth_label)

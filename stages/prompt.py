@@ -1,16 +1,20 @@
+import os
+import tempfile
 from pathlib import Path
 
 import openai
 from omegaconf import DictConfig
 
 from stage import Stage
+from utils import ensure_video
 
 
 class PromptStage(Stage):
     """Caption the RGB input with a local vision-LLM and write ``prompt.txt``.
 
     On any failure (endpoint down, model error) it falls back to the generic
-    prompt so the downstream pipeline can still proceed.
+    prompt so the downstream pipeline can still proceed, unless disabled via
+    ``fallback: false`` in the stage config.
     """
 
     def __init__(self, config: DictConfig) -> None:
@@ -20,7 +24,17 @@ class PromptStage(Stage):
         cfg = self.config.stage
         out = Path(self.config.run.prompt_output)
         out.parent.mkdir(parents=True, exist_ok=True)
-        video_input = Path(self.config.run.rgb_input)
+        rgb_src = str(self.config.run.rgb_input)
+
+        # The vision LLM consumes a video file; if the configured source is an image
+        # sequence, materialise a short mp4 for it and clean it up afterwards.
+        tmp_video = None
+        if Path(rgb_src).is_dir():
+            fd, tmp_video = tempfile.mkstemp(suffix=".mp4", prefix="prompt_rgb_")
+            os.close(fd)
+            video_input = ensure_video(rgb_src, tmp_video, fps=float(self.config.view.fps))
+        else:
+            video_input = rgb_src
 
         client = openai.OpenAI(
             api_key=cfg.api_key,
@@ -29,9 +43,17 @@ class PromptStage(Stage):
         )
         try:
             prompt = self._generate_prompt(client, video_input, cfg)
-        except Exception as e:  # noqa: BLE001 - fall back to the generic prompt
+        except Exception as e:
+            if not cfg.fallback:
+                raise
             self.logger.warning("Prompt generation failed (%s); using generic prompt", e)
             prompt = cfg.generic_prompt
+        finally:
+            if tmp_video is not None:
+                try:
+                    os.unlink(tmp_video)
+                except OSError:
+                    pass
 
         out.write_text(prompt)
         self.logger.info("Wrote prompt (%d chars) to %s", len(prompt), out)

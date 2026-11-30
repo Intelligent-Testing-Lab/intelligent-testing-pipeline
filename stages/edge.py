@@ -5,7 +5,7 @@ import numpy as np
 from omegaconf import DictConfig
 
 from stage import Stage
-from utils import get_frame_buffer, save_mp4
+from utils import get_frame_buffer, read_frames, read_id_frames, save_mp4
 
 
 def _canny_edge(frame: np.ndarray, p: dict) -> np.ndarray:
@@ -60,10 +60,10 @@ class EdgeDetection(Stage):
         canny_cfg = dict(cfg.canny)
         tolerance = int(cfg.roi_tolerance)
 
-        labels = np.load(str(run.raw_semantic))  # (N, H, W)
+        labels = read_id_frames(run.raw_semantic)  # (N, H, W)
         gt_edge = _semantic_edges(labels)
 
-        rgb = get_frame_buffer(str(run.rgb_input))  # (N, H, W, 3)
+        rgb = read_frames(str(run.rgb_input))  # (N, H, W, 3)
         canny_rgb = np.stack(
             [cv2.cvtColor(_canny_edge(f, canny_cfg), cv2.COLOR_GRAY2BGR) for f in rgb],
             axis=0,

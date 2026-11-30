@@ -11,7 +11,7 @@ from stages.eval_base import (
     colorize_mask,
     compute_iou_per_class,
 )
-from utils import get_frame_buffer
+from utils import get_frame_buffer, read_frames
 
 
 class IoUMetric(EvalStage):
@@ -30,7 +30,7 @@ class IoUMetric(EvalStage):
         model = YOLO(str(self.config.stage.yolo_weights))
 
         cosmos_rgb = get_frame_buffer(str(run.iou_cosmos))
-        raw_rgb = get_frame_buffer(str(run.iou_raw))
+        raw_rgb = read_frames(str(run.iou_raw))
         nr, hr, wr, _ = cosmos_rgb.shape
         ng, hg, wg, _ = raw_rgb.shape
         num_frames = min(nr, ng)

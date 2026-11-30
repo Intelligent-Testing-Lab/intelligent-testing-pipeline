@@ -22,10 +22,10 @@ run:
   # a batch_size. Stages that ignore it treat it as a no-op; inference today
   # generates one sample at a time (cosmos enforces unique sample names).
   batch_size: null
-  rgb_input: ${run.output_dir}/sensor_recordings/front_rgb/front_rgb.mp4
-  semantic_input: ${run.output_dir}/sensor_recordings/front_semantic_cityscapes/front_semantic_cityscapes.mp4
-  depth_input: ${run.output_dir}/sensor_recordings/front_depth_log/front_depth_log.mp4
-  raw_semantic: ${run.output_dir}/sensor_recordings/front_semantic_id/raw_frames.npy
+  rgb_input: ${run.output_dir}/${view.rgb}
+  semantic_input: ${run.output_dir}/${view.semantic}
+  depth_input: ${run.output_dir}/${view.depth}
+  raw_semantic: ${run.output_dir}/${view.semantic}
   prompt_output: ${run.output_dir}/prompt.txt
   seg_mask_output: ${run.output_dir}/seg_mask.mp4
   edge_mask_output: ${run.output_dir}/edge_mask.mp4
@@ -36,19 +36,33 @@ run:
   # --- evaluation inputs / outputs (defaults match the original) ---
   # clipqa_video is a single video; the user decides whether it is the
   # generated video or the original RGB.
-  lpips_pred: ${run.output_dir}/sensor_recordings/front_rgb/front_rgb.mp4
+  lpips_pred: ${run.output_dir}/${view.rgb}
   lpips_true: ${run.output_dir}/guided_generation.mp4
   clipqa_video: ${run.output_dir}/guided_generation.mp4
-  ssim_pred: ${run.output_dir}/sensor_recordings/front_rgb/front_rgb.mp4
+  ssim_pred: ${run.output_dir}/${view.rgb}
   ssim_true: ${run.output_dir}/guided_generation.mp4
   iou_cosmos: ${run.output_dir}/guided_generation.mp4
-  iou_raw: ${run.output_dir}/sensor_recordings/front_rgb/front_rgb.mp4
+  iou_raw: ${run.output_dir}/${view.rgb}
   iou_cosmos_seg: ${run.output_dir}/yolo_seg_cosmos.mp4
   iou_raw_seg: ${run.output_dir}/yolo_seg.npy
   iou_raw_values: ${run.output_dir}/semantic_iou_raw.npy
   iou_temporal_rgb: ${run.output_dir}/guided_generation.mp4
   iou_temporal_flow_video: ${run.output_dir}/yolo_segmentation_eval_temporal.mp4
   iou_temporal_flow_raw: ${run.output_dir}/temporal_iou_raw.npy
+
+# --- input view: which rendering to consume ---
+# ``rgb`` / ``semantic`` / ``depth`` are FOLDER NAMES relative to each item's
+# directory (the per-scenario dir). Switch between the renderings by overriding
+# them, e.g.:
+#   view.rgb=visionpilot_rgb view.semantic=visionpilot_semantic view.depth=visionpilot_depth
+# ``semantic`` holds RAW class-id images (CARLA tag in the red channel); the
+# cityscapes colourisation for the cosmos control is applied by the inference
+# stage. ``records`` / ``measurements`` / ``imu`` are not consumed by any stage.
+view:
+  rgb: simlingo_rgb
+  semantic: simlingo_semantic
+  depth: simlingo_depth
+  fps: 10
 
 # Batch source for the (batch) inference stage. Provide ONE of:
 #   dirs     - an explicit list of output dirs

@@ -1,7 +1,7 @@
 import numpy as np
 
 from stages.eval_base import EvalStage, calculate_metric_stats
-from utils import get_frame_buffer
+from utils import get_frame_buffer, read_frames
 
 
 class LPIPSMetric(EvalStage):
@@ -15,7 +15,7 @@ class LPIPSMetric(EvalStage):
 
         run = self.config.run
         chunk = int(self.config.stage.chunk_size)
-        pred = get_frame_buffer(str(run.lpips_pred))
+        pred = read_frames(str(run.lpips_pred))
         true_ = get_frame_buffer(str(run.lpips_true))
         if pred.shape[0] != true_.shape[0]:
             raise ValueError("pred and true videos must have the same number of frames")

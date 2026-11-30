@@ -1,4 +1,8 @@
 name: prompt
+# When true, any prompt-generation failure (endpoint down, model error) falls
+# back to `generic_prompt` so the pipeline can continue. Set false to let
+# failures raise and fail the stage.
+fallback: true
 # Local vision-LLM endpoint (OpenAI-compatible). Overridable per run.
 api_key: EMPTY
 base_url: http://localhost:8000/v1
@@ -35,4 +39,4 @@ system_prompt: |
   - Do not mention that this came from a video or a simulation.
   - Output only the final prompt, with no explanation or extra text.
 generic_prompt: |
-  Photorealistic real-world autonomous-driving camera footage with natural lighting, realistic road surfaces, detailed vehicles, buildings, vegetation, traffic infrastructure, lane markings, shadows, reflections, and physically plausible materials. High-quality forward-facing vehicle camera imagery with authentic wide-angle optics, natural exposure, subtle sensor noise, realistic motion blur, and temporally coherent driving-video appearance.
+  Photorealistic real-world autonomous-driving camera footage with natural lighting, realistic road surfaces, detailed vehicles, buildings, vegetation, traffic infrastructure, lane markings, shadows, reflections, and physically plausible materials. High-quality forward-facing vehicle camera imagery with authentic optics, natural exposure and temporally coherent driving-video appearance.
