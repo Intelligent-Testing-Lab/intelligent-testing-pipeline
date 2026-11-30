@@ -12,9 +12,11 @@ from utils import ensure_video
 class PromptStage(Stage):
     """Caption the RGB input with a local vision-LLM and write ``prompt.txt``.
 
-    On any failure (endpoint down, model error) it falls back to the generic
-    prompt so the downstream pipeline can still proceed, unless disabled via
-    ``fallback: false`` in the stage config.
+    Prompt generation is toggled by ``generate`` in the stage config:
+    - ``generate: false`` -- skip the LLM entirely and write ``generic_prompt``.
+    - ``generate: true``  -- call the LLM; on any failure (endpoint down,
+      model error) it still falls back to the generic prompt so the
+      downstream pipeline can proceed.
     """
 
     def __init__(self, config: DictConfig) -> None:
@@ -24,6 +26,15 @@ class PromptStage(Stage):
         cfg = self.config.stage
         out = Path(self.config.run.prompt_output)
         out.parent.mkdir(parents=True, exist_ok=True)
+
+        if not cfg.generate:
+            prompt = cfg.generic_prompt
+            out.write_text(prompt)
+            self.logger.info(
+                "Prompt generation disabled; wrote generic prompt (%d chars) to %s", len(prompt), out
+            )
+            return
+
         rgb_src = str(self.config.run.rgb_input)
 
         # The vision LLM consumes a video file; if the configured source is an image
@@ -43,9 +54,7 @@ class PromptStage(Stage):
         )
         try:
             prompt = self._generate_prompt(client, video_input, cfg)
-        except Exception as e:
-            if not cfg.fallback:
-                raise
+        except Exception as e:  # noqa: BLE001 - fall back to the generic prompt
             self.logger.warning("Prompt generation failed (%s); using generic prompt", e)
             prompt = cfg.generic_prompt
         finally:

@@ -1,8 +1,7 @@
 name: prompt
-# When true, any prompt-generation failure (endpoint down, model error) falls
-# back to `generic_prompt` so the pipeline can continue. Set false to let
-# failures raise and fail the stage.
-fallback: true
+# When true, the stage calls the vision-LLM to generate the prompt.
+# When false, `generic_prompt` is used directly (no LLM call, no wait).
+generate: false
 # Local vision-LLM endpoint (OpenAI-compatible). Overridable per run.
 api_key: EMPTY
 base_url: http://localhost:8000/v1

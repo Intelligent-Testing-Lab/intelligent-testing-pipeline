@@ -20,17 +20,17 @@
 steps:
   - stage: prompt
     parallelism: per_item
-    interpreter: /venvs/light/bin/python
+    interpreter: /users/ac1dga/fastdata/projects/intelligent-testing-pipeline/.venv/bin/python
     slurm: {options: {--cpus-per-task: 4}}
 
   - stage: seg_mask
     parallelism: per_item
-    interpreter: /venvs/light/bin/python
+    interpreter: /users/ac1dga/fastdata/projects/intelligent-testing-pipeline/.venv/bin/python
     slurm: {options: {--cpus-per-task: 8, --gres: "gpu:1"}}
 
   - stage: edge
     parallelism: per_item
-    interpreter: /venvs/light/bin/python
+    interpreter: /users/ac1dga/fastdata/projects/intelligent-testing-pipeline/.venv/bin/python
     slurm: {options: {--cpus-per-task: 8, --gres: "gpu:1"}}
 
   # Inference runs as a fixed number of resident instances (model loaded once per
@@ -39,37 +39,37 @@ steps:
   # sample per generate() call); it exists so a backend (e.g. Ray actors) can chunk
   # work per instance.
   - stage: inference
-    parallelism: {instances: 3}
+    parallelism: {instances: 1}
     batch_size: 8
-    interpreter: /venvs/cosmos/bin/python
+    interpreter: /users/ac1dga/fastdata/projects/cosmos-transfer2.5/.venv/bin/python
     slurm: {command: sbatch, options: {--gres: "gpu:1", --cpus-per-task: 16, --time: "02:00:00"}}
     ray: {num_gpus: 1, num_cpus: 16}
 
   # Eval stages: each runs only when its metric is in the selected `metrics` set.
-  - stage: eval_lpips
-    metric: lpips
-    parallelism: per_item
-    slurm: {options: {--gres: "gpu:1"}}
-    ray: {num_gpus: 1}
-
-  - stage: eval_clipqa
-    metric: clipqa
-    parallelism: per_item
-    slurm: {options: {--gres: "gpu:1"}}
-    ray: {num_gpus: 1}
-
-  - stage: eval_ssim
-    metric: ssim
-    parallelism: per_item
-    slurm: {options: {--gres: "gpu:1"}}
-    ray: {num_gpus: 1}
-
-  - stage: eval_iou
-    metric: iou
-    parallelism: per_item
-    slurm: {options: {--cpus-per-task: 8}}
-
-  - stage: eval_iou_temporal
-    metric: iou_temporal
-    parallelism: per_item
-    slurm: {options: {--cpus-per-task: 8}}
+  #- stage: eval_lpips
+  #  metric: lpips
+  #  parallelism: per_item
+  #  slurm: {options: {--gres: "gpu:1"}}
+  #  ray: {num_gpus: 1}
+#
+  #- stage: eval_clipqa
+  #  metric: clipqa
+  #  parallelism: per_item
+  #  slurm: {options: {--gres: "gpu:1"}}
+  #  ray: {num_gpus: 1}
+#
+  #- stage: eval_ssim
+  #  metric: ssim
+  #  parallelism: per_item
+  #  slurm: {options: {--gres: "gpu:1"}}
+  #  ray: {num_gpus: 1}
+#
+  #- stage: eval_iou
+  #  metric: iou
+  #  parallelism: per_item
+  #  slurm: {options: {--cpus-per-task: 8}}
+#
+  #- stage: eval_iou_temporal
+  #  metric: iou_temporal
+  #  parallelism: per_item
+  #  slurm: {options: {--cpus-per-task: 8}}

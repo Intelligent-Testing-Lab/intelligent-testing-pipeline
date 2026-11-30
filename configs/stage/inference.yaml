@@ -1,6 +1,6 @@
 name: inference
 # Path to the cosmos-transfer2.5 repo (so `cosmos_transfer2` is importable).
-cosmos_repo: /data/cosmos/cosmos-transfer2.5
+cosmos_repo: /users/ac1dga/fastdata/projects/cosmos-transfer2.5
 # cosmos base model (one of: edge, depth, seg, vis). Multicontrol is selected
 # automatically from the per-item hint keys (edge+seg+depth here).
 model: edge
