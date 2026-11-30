@@ -30,7 +30,7 @@ from utils import (  # noqa: E402
 
 
 def _base_config() -> dict:
-    base = yaml.safe_load((PROJECT_ROOT / "configs" / "config.yaml").read_text())
+    base = yaml.safe_load((PROJECT_ROOT / "configs" / "pipeline.yaml").read_text())
     base.pop("defaults", None)
     base.pop("hydra", None)
     return base

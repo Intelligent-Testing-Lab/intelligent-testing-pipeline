@@ -1,9 +1,10 @@
 """Run a single stage in-process (no subprocess), given hydra-style argv.
 
 This is the unit of work a :mod:`ray_executor` actor/task executes. It composes
-the stage's config the same way the Hydra entrypoint would -- base ``config.yaml``
-merged with the stage's ``configs/stage/<name>.yaml`` plus the per-run overrides
-(``run.*``, ``batch.*``) -- then instantiates the registered stage and runs it.
+the stage's config the same way the Hydra entrypoint would -- base
+``pipeline.yaml`` merged with the stage's ``configs/stage/<name>.yaml`` plus the
+per-run overrides (``run.*``, ``batch.*``) -- then instantiates the registered
+stage and runs it.
 
 It is deliberately independent of Ray (Ray is imported lazily by the executor),
 so the in-process execution path can be unit-tested without Ray installed.
@@ -48,7 +49,7 @@ def build_stage_config(stage_name: str, overrides: list[tuple[str, str]], projec
     from omegaconf import OmegaConf
 
     cfg_dir = _root(project_root) / "configs"
-    base = OmegaConf.load(cfg_dir / "config.yaml")
+    base = OmegaConf.load(cfg_dir / "pipeline.yaml")
     stage_cfg = OmegaConf.load(cfg_dir / "stage" / f"{stage_name}.yaml")
     config = OmegaConf.merge(base, {"stage": stage_cfg})
     for key, value in overrides:

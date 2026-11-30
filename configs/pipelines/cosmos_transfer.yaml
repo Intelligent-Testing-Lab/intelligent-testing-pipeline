@@ -5,7 +5,7 @@
 #     batch.glob=/data/.../test_3/*  executor=local  metrics=lpips,ssim
 #
 # Run-level knobs (batch, executor, metrics, default interpreter) come from
-# configs/config.yaml and the CLI overrides above -- NOT from this file. This
+# configs/pipeline.yaml and the CLI overrides above -- NOT from this file. This
 # file only defines the STEPS and their per-step config.
 #
 # Parallelism (per step):

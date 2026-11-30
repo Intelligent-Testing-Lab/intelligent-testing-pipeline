@@ -78,7 +78,12 @@ def _run_pipeline_mode(name: str, cfg: DictConfig) -> None:
 
 @hydra.main(
     config_path=str((PROJECT_ROOT / "configs").resolve()),
-    config_name="config",
+    # NOTE: this file must NOT be named ``config.yaml`` -- stages that embed
+    # other hydra apps (e.g. cosmos-transfer's model loader) register their
+    # in-memory config under the name "config" and compose it in-process;
+    # a same-named file here would shadow theirs (hydra checks the app's disk
+    # path before the process-global ConfigStore).
+    config_name="pipeline",
 )
 def main(cfg: DictConfig):
     pipeline_name = OmegaConf.select(cfg, "pipeline")

@@ -1,4 +1,10 @@
-# config.yaml
+# pipeline.yaml (global config and defaults)
+#
+# NOTE: this file must NOT be renamed back to ``config.yaml`` -- stages that
+# embed other hydra apps (e.g. cosmos-transfer's model loader) register their
+# in-memory config under the name "config" and compose it in-process; a
+# same-named file here would shadow theirs (hydra checks the app's disk path
+# before the process-global ConfigStore).
 defaults:
   - stage: edge
   - _self_

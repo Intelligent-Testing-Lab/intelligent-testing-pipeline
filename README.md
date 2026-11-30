@@ -48,7 +48,7 @@ class EdgeDetector(Stage):
 
 - Stage-specific parameters live in `configs/stage/<name>.yaml` and are read via
   `self.config.stage`.
-- The shared per-item context lives in `configs/config.yaml` under `run:` and is
+- The shared per-item context lives in `configs/pipeline.yaml` under `run:` and is
   read via `self.config.run` (e.g. `run.output_dir`, `run.rgb_input`).
 - Register the stage in `STAGE_MAPPING` in `intelligent_pipeline.py`
   (`"edge": ("stages.edge", "EdgeDetector")`) -- the name becomes the
@@ -75,7 +75,7 @@ python -m intelligent_pipeline pipeline=cosmos_transfer \
   metrics=lpips,ssim
 ```
 
-| Knob (CLI / `configs/config.yaml`) | Meaning | Default |
+| Knob (CLI / `configs/pipeline.yaml`) | Meaning | Default |
 |---|---|---|
 | `pipeline` | pipeline name (`configs/pipelines/<name>.yaml`) | `null` (single-stage mode) |
 | `batch.dirs` / `batch.manifest` / `batch.glob` | the batch of output dirs (exactly one) | required to run |

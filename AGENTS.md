@@ -3,7 +3,7 @@ Read the README.md for an overview of the project. Ignore any WIP features.
 The important files and directories are:
 - `stages/`: Custom implementation of the each of the pipelines stages
 - `configs/`: Config directory
-  - `configs/config.yaml`: Global config and defaults
+  - `configs/pipeline.yaml`: Global config and defaults (do NOT rename to config.yaml -- it would shadow in-memory hydra configs of embedded apps like cosmos-transfer)
   - `configs/stage`: Stage specific configuration. Must match Stage name defined in class.
 - `intelligent_pipeline.py`: Library entrypoint, used to execute individual stages. After each stage implementation, make sure to add it to the STATE_MAPPING.
 

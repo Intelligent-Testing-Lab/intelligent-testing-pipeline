@@ -21,7 +21,7 @@ class Stage(ABC):
     artifacts; it is invoked by :meth:`run` after a successful ``_run``.
     """
 
-    config_name: str = "config"
+    config_name: str = "pipeline"
 
     def __init__(self, config: DictConfig, stage: str = "") -> None:
         self.config = config
