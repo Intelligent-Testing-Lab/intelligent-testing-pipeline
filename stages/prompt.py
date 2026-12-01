@@ -23,6 +23,9 @@ class PromptStage(Stage):
         super().__init__(config, stage="prompt")
 
     def _run(self) -> None:
+        self._run_per_item(self._run_item)
+
+    def _run_item(self) -> None:
         cfg = self.config.stage
         out = Path(self.config.run.prompt_output)
         out.parent.mkdir(parents=True, exist_ok=True)
@@ -87,5 +90,8 @@ class PromptStage(Stage):
         return resp.choices[0].message.content
 
     def verify_completion(self) -> bool:
-        out = Path(self.config.run.prompt_output)
-        return out.exists() and out.stat().st_size > 0
+        def _ok() -> bool:
+            out = Path(self.config.run.prompt_output)
+            return out.exists() and out.stat().st_size > 0
+
+        return self._verify_per_item(_ok)

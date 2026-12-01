@@ -231,6 +231,43 @@ def test_localexecutor_per_item_seg_mask():
         shutil.rmtree(work, ignore_errors=True)
 
 
+def test_localexecutor_instances_seg_mask():
+    """instances mode end-to-end: one unit holds the whole shard via batch.manifest
+    and the light stage must process every item (regression: instances-mode
+    seg_mask used to fall back to the default run.output_dir)."""
+    import cv2
+
+    import numpy as np
+
+    work = Path(tempfile.mkdtemp())
+    try:
+        items = []
+        for name in ("a", "b", "c"):
+            d = work / name
+            sem = d / "simlingo_semantic"
+            sem.mkdir(parents=True)
+            for i in range(4):
+                cv2.imwrite(str(sem / f"{i:04d}.png"), np.random.randint(0, 30, (64, 96), dtype=np.uint8))
+            items.append(str(d))
+
+        venv_python = str(PROJECT_ROOT / ".venv" / "bin" / "python")
+        pl = Pipeline(
+            name="test_local_instances",
+            executor="local",
+            batch={"dirs": items},
+            default_interpreter=venv_python,
+            default_cwd=str(PROJECT_ROOT),
+            steps=[Step(stage="seg_mask", parallelism=Parallelism(mode="instances", instances=1), batch_size=2)],
+        )
+        run_pipeline(pl, LocalExecutor())
+
+        for d in items:
+            assert (Path(d) / "seg_mask.mp4").exists(), f"missing seg_mask.mp4 in {d}"
+            assert (Path(d) / "edge_mask.mp4").exists(), f"missing edge_mask.mp4 in {d}"
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
 # ---------------------------------------------------------------------------
 # runner
 # ---------------------------------------------------------------------------
@@ -251,6 +288,7 @@ def main():
         ("runner.all_metrics", test_runner_runs_all_when_metrics_none),
         ("runner.failure", test_runner_failure_raises),
         ("local.executor_seg_mask", test_localexecutor_per_item_seg_mask),
+        ("local.executor_instances_seg_mask", test_localexecutor_instances_seg_mask),
     ]
     failed = 0
     for name, fn in tests:

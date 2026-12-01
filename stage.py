@@ -1,6 +1,8 @@
 import logging
 import time
 from abc import ABC, abstractmethod
+from pathlib import Path
+from typing import Callable
 
 from omegaconf import DictConfig, OmegaConf
 
@@ -28,6 +30,65 @@ class Stage(ABC):
         self.stage = stage
         self.name = type(self).__name__
         self.logger = logging.getLogger(self.name)
+
+    # -- batch protocol -------------------------------------------------------
+    # A work unit holds either ONE item (``run.output_dir``) or a SHARD of items
+    # (``batch.manifest`` / ``batch.dirs`` / ``batch.glob``). Stages that serve a
+    # resident model (e.g. inference) loop over the shard themselves; light
+    # per-item stages use :meth:`_run_per_item` / :meth:`_verify_per_item`, which
+    # re-point ``run.output_dir`` per item -- every ``run.*`` path is an
+    # interpolation of it, so all inputs/outputs follow automatically.
+
+    def _batch(self) -> list[str]:
+        """Resolve the batch of output dirs for this unit (manifest / dirs / glob).
+
+        Prefers ``batch.manifest`` (the runner's per-shard file), then
+        ``batch.dirs`` (a list or comma-separated string), then ``batch.glob``.
+        Falls back to the single ``run.output_dir`` when none is set
+        (single-stage mode / a one-item unit).
+        """
+        cfg = self.config
+        batch = cfg.get("batch")
+        if batch is not None:
+            manifest = batch.get("manifest")
+            if manifest is not None:
+                dirs = [
+                    ln.strip()
+                    for ln in Path(str(manifest)).read_text().splitlines()
+                    if ln.strip()
+                ]
+                if dirs:
+                    return dirs
+            dirs_val = batch.get("dirs")
+            if dirs_val is not None:
+                if isinstance(dirs_val, str):
+                    parts = [d.strip() for d in str(dirs_val).split(",") if d.strip()]
+                else:
+                    parts = [str(x) for x in dirs_val]
+                if parts:
+                    return parts
+            glob_pat = batch.get("glob")
+            if glob_pat is not None:
+                import glob as globlib
+
+                found = sorted(globlib.glob(str(glob_pat)))
+                if found:
+                    return found
+        return [str(cfg.run.output_dir)]
+
+    def _run_per_item(self, fn: Callable[[], None]) -> None:
+        """Run ``fn`` once per batch item with ``run.output_dir`` re-pointed at it."""
+        for item in self._batch():
+            OmegaConf.update(self.config, "run.output_dir", str(item))
+            fn()
+
+    def _verify_per_item(self, predicate: Callable[[], bool]) -> bool:
+        """Return ``True`` iff ``predicate`` holds for every batch item."""
+        for item in self._batch():
+            OmegaConf.update(self.config, "run.output_dir", str(item))
+            if not predicate():
+                return False
+        return True
 
     def run(self) -> None:
         start_time = time.perf_counter()

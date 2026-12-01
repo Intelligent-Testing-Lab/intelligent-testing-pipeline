@@ -55,6 +55,9 @@ class EdgeDetection(Stage):
         super().__init__(config, stage="edge")
 
     def _run(self) -> None:
+        self._run_per_item(self._run_item)
+
+    def _run_item(self) -> None:
         cfg = self.config.stage
         run = self.config.run
         canny_cfg = dict(cfg.canny)
@@ -82,4 +85,4 @@ class EdgeDetection(Stage):
         self.logger.info("Wrote edge video -> %s", run.edge_output)
 
     def verify_completion(self) -> bool:
-        return Path(self.config.run.edge_output).exists()
+        return self._verify_per_item(lambda: Path(self.config.run.edge_output).exists())

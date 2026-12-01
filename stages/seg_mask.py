@@ -28,6 +28,9 @@ class SegMaskStage(Stage):
         super().__init__(config, stage="seg_mask")
 
     def _run(self) -> None:
+        self._run_per_item(self._run_item)
+
+    def _run_item(self) -> None:
         cfg = self.config.stage
         run = self.config.run
 
@@ -61,7 +64,10 @@ class SegMaskStage(Stage):
         self.logger.info("Wrote seg mask -> %s and edge ROI mask -> %s", run.seg_mask_output, run.edge_mask_output)
 
     def verify_completion(self) -> bool:
-        return (
-            Path(self.config.run.seg_mask_output).exists()
-            and Path(self.config.run.edge_mask_output).exists()
-        )
+        def _ok() -> bool:
+            return (
+                Path(self.config.run.seg_mask_output).exists()
+                and Path(self.config.run.edge_mask_output).exists()
+            )
+
+        return self._verify_per_item(_ok)

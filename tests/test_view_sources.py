@@ -139,6 +139,46 @@ def test_seg_mask_and_edge_stages() -> None:
         assert ret and frame.shape == (16, 16, 3), (ret, None if frame is None else frame.shape)
 
 
+def test_seg_mask_batch_mode() -> None:
+    """instances mode: a unit holding a multi-item shard processes EVERY item.
+
+    Simulates the runner's argv for an ``instances: N`` unit: ``batch.manifest``
+    is set and ``run.output_dir`` is left at its (unreachable) default.
+    """
+    base = _base_config()
+    with tempfile.TemporaryDirectory() as td:
+        root = Path(td)
+        items = [root / "item_a", root / "item_b"]
+        for item in items:
+            _make_fixture(item)
+        manifest = root / "manifest.txt"
+        manifest.write_text("\n".join(str(i) for i in items) + "\n")
+
+        from stages.seg_mask import SegMaskStage
+
+        scfg = yaml.safe_load((PROJECT_ROOT / "configs" / "stage" / "seg_mask.yaml").read_text())
+        cfg = OmegaConf.create(
+            {
+                "debug": False,
+                "run": base["run"],
+                "view": base["view"],
+                "stage": scfg,
+                "batch": {"dirs": None, "manifest": str(manifest), "glob": None},
+            }
+        )
+        cfg.view.rgb = "rgb"
+        cfg.view.semantic = "semantic"
+        cfg.view.depth = "depth"
+
+        stage = SegMaskStage(cfg)
+        assert [Path(p) for p in stage._batch()] == items, stage._batch()
+
+        stage.run()  # runs _run + verify_completion over the whole shard
+        for item in items:
+            assert (item / "seg_mask.mp4").exists(), f"missing seg_mask.mp4 in {item}"
+            assert (item / "edge_mask.mp4").exists(), f"missing edge_mask.mp4 in {item}"
+
+
 def test_inference_materialize_controls() -> None:
     base = _base_config()
     with tempfile.TemporaryDirectory() as td:
@@ -176,6 +216,7 @@ def main() -> int:
         test_depth_invert,
         test_ensure_video_from_dir,
         test_seg_mask_and_edge_stages,
+        test_seg_mask_batch_mode,
         test_inference_materialize_controls,
     ]
     failed = 0

@@ -24,42 +24,6 @@ class InferenceStage(Stage):
     def __init__(self, config: DictConfig) -> None:
         super().__init__(config, stage="inference")
 
-    def _batch(self) -> list[str]:
-        """Resolve the batch of output dirs from config (manifest / dirs / glob).
-
-        Prefers ``manifest`` (the runner's per-shard file), then ``dirs`` (a list or
-        comma-separated string), then ``glob``. Falls back to the single
-        ``run.output_dir`` when none is set (single-stage mode).
-        """
-        cfg = self.config
-        batch = cfg.get("batch")
-        if batch is not None:
-            manifest = batch.get("manifest")
-            if manifest is not None:
-                dirs = [
-                    ln.strip()
-                    for ln in Path(str(manifest)).read_text().splitlines()
-                    if ln.strip()
-                ]
-                if dirs:
-                    return dirs
-            dirs_val = batch.get("dirs")
-            if dirs_val is not None:
-                if isinstance(dirs_val, str):
-                    parts = [d.strip() for d in dirs_val.split(",") if d.strip()]
-                else:
-                    parts = [str(x) for x in dirs_val]
-                if parts:
-                    return parts
-            glob_pat = batch.get("glob")
-            if glob_pat is not None:
-                import glob as globlib
-
-                found = sorted(globlib.glob(str(glob_pat)))
-                if found:
-                    return found
-        return [str(cfg.run.output_dir)]
-
     def _materialize_controls(self, outdir: str) -> dict:
         """Build the cosmos control videos for one item from the configured view.
 
