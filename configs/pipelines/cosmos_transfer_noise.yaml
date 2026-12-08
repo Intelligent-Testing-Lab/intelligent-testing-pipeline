@@ -1,0 +1,86 @@
+# Step definitions for the cosmos_transfer pipeline -- NOISE STUDY arm.
+#
+# Identical to cosmos_transfer.yaml except the inference step carries a
+# `stage.guidance` override (study parameter). Add more `stage.*` overrides
+# here as the study needs them; the baseline pipeline stays untouched.
+#
+# Run with (pipeline mode):
+#   python -m intelligent_pipeline pipeline=cosmos_transfer_noise \
+#     batch.glob='/data/.../part_4/*'  executor=slurm
+#
+# Run-level knobs (batch, executor, metrics, default interpreter) come from
+# configs/pipeline.yaml and the CLI overrides above -- NOT from this file. This
+# file only defines the STEPS and their per-step config.
+#
+# Parallelism (per step):
+#   parallelism: per_item            -> one instance per item (data parallelism)
+#   parallelism: {instances: N}      -> N instances; items round-robin-balanced
+#   batch_size: B                    -> forwarded to the stage as run.batch_size
+#   env: {K: V}                      -> extra environment for the unit (e.g. CUDA_VISIBLE_DEVICES)
+#
+# Each step's `slurm` / `ray` blocks are opaque backend config consumed by the
+# corresponding executor (SLURM first, then Ray). `interpreter` is the venv the
+# stage runs in (falling back to the global `interpreter`, then the current python).
+steps:
+  - stage: prompt
+    parallelism: per_item
+    interpreter: /users/ac1dga/fastdata/projects/intelligent-testing-pipeline/.venv/bin/python
+    slurm: {options: {--cpus-per-task: 4}}
+
+  - stage: seg_mask
+    parallelism: per_item
+    interpreter: /users/ac1dga/fastdata/projects/intelligent-testing-pipeline/.venv/bin/python
+    slurm: {options: {--cpus-per-task: 8, --gres: "gpu:1"}}
+
+  - stage: edge
+    parallelism: per_item
+    interpreter: /users/ac1dga/fastdata/projects/intelligent-testing-pipeline/.venv/bin/python
+    slurm: {options: {--cpus-per-task: 8, --gres: "gpu:1"}}
+
+  # Inference runs as a fixed number of resident instances (model loaded once per
+  # instance); items are balanced across them. batch_size is a micro-batch hint
+  # forwarded as run.batch_size (no-op for inference today: cosmos forces one
+  # sample per generate() call); it exists so a backend (e.g. Ray actors) can chunk
+  # work per instance.
+  - stage: inference
+    parallelism: {instances: 1}
+    batch_size: 8
+    interpreter: /users/ac1dga/fastdata/projects/cosmos-transfer2.5/.venv/bin/python
+    # Noise-study parameters: override stage.guidance (default 5 in
+    # configs/stage/inference.yaml) and redirect this arm's outputs into
+    # <item>/noise_g20/ so arms on the same items don't overwrite each other.
+    # Add further stage.* overrides (e.g. stage.edge.control_weight=0.5) as needed.
+    overrides:
+      - stage.guidance=20
+      - stage.output_subdir=noise_g20
+    slurm: {command: sbatch, options: {--gres: "gpu:1", --cpus-per-task: 16, --time: "02:00:00"}}
+    ray: {num_gpus: 1, num_cpus: 16}
+
+  # Eval stages: each runs only when its metric is in the selected `metrics` set.
+  #- stage: eval_lpips
+  #  metric: lpips
+  #  parallelism: per_item
+  #  slurm: {options: {--gres: "gpu:1"}}
+  #  ray: {num_gpus: 1}
+#
+  #- stage: eval_clipqa
+  #  metric: clipqa
+  #  parallelism: per_item
+  #  slurm: {options: {--gres: "gpu:1"}}
+  #  ray: {num_gpus: 1}
+#
+  #- stage: eval_ssim
+  #  metric: ssim
+  #  parallelism: per_item
+  #  slurm: {options: {--gres: "gpu:1"}}
+  #  ray: {num_gpus: 1}
+#
+  #- stage: eval_iou
+  #  metric: iou
+  #  parallelism: per_item
+  #  slurm: {options: {--cpus-per-task: 8}}
+#
+  #- stage: eval_iou_temporal
+  #  metric: iou_temporal
+  #  parallelism: per_item
+  #  slurm: {options: {--cpus-per-task: 8}}

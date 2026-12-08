@@ -68,6 +68,16 @@ class InferenceStage(Stage):
             "depth": str(staging / "depth.mp4"),
         }
 
+    def _item_outdir(self, item: str) -> Path:
+        """Per-item OUTPUT dir: the item root, or its configured ``output_subdir``.
+
+        Inputs (controls, prompt, masks) always stay in the item root; this only
+        redirects where the arm writes its outputs (e.g. a noise-study arm).
+        """
+        sub = str(self.config.stage.get("output_subdir", "") or "").strip("/")
+        base = Path(item)
+        return base / sub if sub else base
+
     def _generation_config(self, outdir: str, controls: dict) -> dict:
         """Build one item's guided-generation config (the cosmos input format)."""
         cfg = self.config.stage
@@ -96,11 +106,15 @@ class InferenceStage(Stage):
         items = self._batch()
 
         # 1. Materialise each item's control videos and assemble its generation_config.json.
+        #    Controls/prompt/masks are read from the item root; outputs go to the
+        #    (possibly redirected) per-item outdir.
         cfg_paths = []
-        for outdir in items:
-            controls = self._materialize_controls(outdir)
-            cp = Path(outdir) / "generation_config.json"
-            cp.write_text(json.dumps(self._generation_config(outdir, controls), indent=2))
+        for item in items:
+            outdir = self._item_outdir(item)
+            outdir.mkdir(parents=True, exist_ok=True)
+            controls = self._materialize_controls(item)
+            cp = outdir / "generation_config.json"
+            cp.write_text(json.dumps(self._generation_config(item, controls), indent=2))
             cfg_paths.append(cp)
         self.logger.info("Assembled %d generation config(s): %s", len(items), ", ".join(items))
 
@@ -119,7 +133,7 @@ class InferenceStage(Stage):
         #    never sees two at once, while the resident model is still reused.
         _samples0, batch_hint_keys = InferenceArguments.from_files([cfg_paths[0]])
         setup = SetupArguments(
-            output_dir=Path(items[0]),
+            output_dir=self._item_outdir(items[0]),
             model=cfg.model,
             disable_guardrails=bool(cfg.disable_guardrails),
             context_parallel_size=cfg.context_parallel_size,
@@ -130,10 +144,13 @@ class InferenceStage(Stage):
         inference = Control2WorldInference(setup, batch_hint_keys)
 
         # 4. Generate each item into its own output dir, reusing the resident model.
-        for cp, outdir in zip(cfg_paths, items):
+        for cp, item in zip(cfg_paths, items):
+            outdir = self._item_outdir(item)
             samples, _ = InferenceArguments.from_files([cp])
             self.logger.info("Generating sample '%s' -> %s", samples[0].name, outdir)
-            inference.generate(samples, output_dir=Path(outdir))
+            inference.generate(samples, output_dir=outdir)
 
     def verify_completion(self) -> bool:
-        return all((Path(d) / "guided_generation.mp4").exists() for d in self._batch())
+        return all(
+            (self._item_outdir(d) / "guided_generation.mp4").exists() for d in self._batch()
+        )

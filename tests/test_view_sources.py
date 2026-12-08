@@ -208,6 +208,24 @@ def test_inference_materialize_controls() -> None:
         assert np.allclose(road_median, [128, 64, 128], atol=8), road_median
 
 
+def test_inference_output_subdir() -> None:
+    """output_subdir redirects per-item outputs; empty = item root (default)."""
+    base = _base_config()
+    with tempfile.TemporaryDirectory() as td:
+        root = Path(td)
+        from stages.inference import InferenceStage
+
+        cfg = _stage_config("inference", root, base)
+        st = InferenceStage(cfg)
+        assert st._item_outdir(str(root)) == root, st._item_outdir(str(root))
+
+        cfg.stage.output_subdir = "noise_g20"
+        assert st._item_outdir(str(root)) == root / "noise_g20", st._item_outdir(str(root))
+
+        cfg.stage.output_subdir = "/trailing/slashes/"
+        assert st._item_outdir(str(root)) == root / "trailing" / "slashes"
+
+
 def main() -> int:
     tests = [
         test_read_frames_dir,
@@ -218,6 +236,7 @@ def main() -> int:
         test_seg_mask_and_edge_stages,
         test_seg_mask_batch_mode,
         test_inference_materialize_controls,
+        test_inference_output_subdir,
     ]
     failed = 0
     for t in tests:

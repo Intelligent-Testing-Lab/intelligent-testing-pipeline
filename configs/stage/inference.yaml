@@ -8,6 +8,11 @@ model: edge
 disable_guardrails: true
 # 1 = single GPU. >1 enables context-parallel (multi-GPU) inference.
 context_parallel_size: 1
+# Write the generated video + generation_config.json into this SUBDIR of each
+# item dir ("" = the item root, the default). Set per study arm (e.g.
+# `noise_g20`) so multiple arms on the same items don't overwrite each other.
+# Controls/inputs are still read from the item root; only outputs move.
+output_subdir: ""
 # Guidance / control weights for the guided-generation config.
 guidance: 5
 edge:
